@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import os
 import uuid
 from collections.abc import AsyncIterator
@@ -9,6 +11,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
@@ -133,12 +136,46 @@ async def auth_cookies(
 
 
 @asynccontextmanager
+async def _running_lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Run the app's lifespan in a task of its own until the block exits.
+
+    pytest-asyncio may run a fixture's setup and its teardown in different tasks, but the
+    lifespan holds anyio task groups (the MCP session manager) that must be exited in the
+    task that entered them. A dedicated task enters and exits the lifespan itself.
+    """
+    started = asyncio.Event()
+    stop = asyncio.Event()
+
+    async def run() -> None:
+        async with app.router.lifespan_context(app):
+            started.set()
+            await stop.wait()
+
+    task = asyncio.create_task(run())
+    ready = asyncio.create_task(started.wait())
+    await asyncio.wait({task, ready}, return_when=asyncio.FIRST_COMPLETED)
+    if not ready.done():
+        ready.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await ready
+    if task.done():
+        await task  # Re-raises a startup failure.
+        msg = "the app lifespan exited during startup"
+        raise RuntimeError(msg)
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
+
+
+@asynccontextmanager
 async def _serve(
     settings: Settings, *, cookies: dict[str, str] | None = None
 ) -> AsyncIterator[AsyncClient]:
     app = create_app(settings)
     async with (
-        app.router.lifespan_context(app),
+        _running_lifespan(app),
         AsyncClient(
             transport=ASGITransport(app=app),
             base_url=BASE_URL,
