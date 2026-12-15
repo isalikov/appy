@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/health": {
+    "/health/live": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,12 +12,336 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Service health
-         * @description Pings every backing service. Returns 503 when any of them is unavailable.
+         * Liveness
+         * @description Answers while the process serves requests. Never touches backing services.
          */
-        get: operations["health_health"];
+        get: operations["health_live"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Pings every backing service. Returns 503 when any of them is unavailable.
+         */
+        get: operations["health_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List sign-in providers
+         * @description The providers this deployment is configured for. Unconfigured ones are absent.
+         */
+        get: operations["auth_list_providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/{provider}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start sign-in
+         * @description Browser navigation. Stores a single-use state with a PKCE verifier, sets the state cookie and redirects to the provider. `next` is the path inside the web app to land on after signing in; any other value is ignored. An unknown or unconfigured provider, a store failure or too many attempts from the client's network redirect to the landing page with `auth_error`.
+         */
+        get: operations["auth_login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish sign-in
+         * @description The provider sends the browser here. On success the session cookies are set and the browser goes to the web app; otherwise it goes to the landing page with `auth_error=<code>`. The state cookie is cleared either way.
+         */
+        get: operations["auth_callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew the session
+         * @description Trades the refresh cookie for a new access cookie. The refresh token rotates on every use; a request that raced a rotation within the grace window gets an access cookie only. Replaying the token that was just replaced, after the grace window, revokes the whole session; any other unrecognised token is rejected without revoking anything. A suspended user's session ends here.
+         */
+        post: operations["auth_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Clears both session cookies and revokes the session the refresh cookie belongs to. Always succeeds: signing out without a valid session is a no-op, and the cookies are cleared even when the revocation fails.
+         */
+        post: operations["auth_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start-up data
+         * @description The signed-in user, identified by the access cookie.
+         */
+        get: operations["bootstrap_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active sessions
+         * @description The user's sessions that are not signed out and not expired, newest first. `current` marks the session that made this request.
+         */
+        get: operations["account_list_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out the other sessions
+         * @description Revokes every other active session of the user; the current session is untouched. Their refresh tokens stop working at once. Their access tokens are refused at once in strict mode and otherwise stay valid until they expire (at most the access token lifetime).
+         */
+        post: operations["account_revoke_other_sessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List API keys
+         * @description Every active API key of the signed-in user, newest first. Never the secrets.
+         */
+        get: operations["api_keys_list"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description The token in the response is shown once and cannot be retrieved again.
+         */
+        post: operations["api_keys_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys/{api_key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an API key
+         * @description The key stops working at once.
+         */
+        delete: operations["api_keys_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the account
+         * @description The account behind the API key. Needs the `account:read` scope.
+         */
+        get: operations["public_get_account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description Accounts, newest first. `q` is a user id (exact) or a part of the email, name or login at a provider.
+         */
+        get: operations["admin_list_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a user
+         * @description The profile, suspension, sessions summary and API-key references. No secrets.
+         */
+        get: operations["admin_get_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a user
+         * @description Revokes every session of the account and blocks sign-in, refresh and API keys. Suspending again keeps the first suspension time and replaces the reason. An operator cannot suspend themselves.
+         */
+        post: operations["admin_suspend_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a user
+         * @description Lifts the suspension and clears its reason. Revoked sessions stay revoked, so the user signs in again. Resuming an account that is not suspended is a no-op.
+         */
+        post: operations["admin_resume_user"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28,6 +352,278 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountSession */
+        AccountSession: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the user signed in.
+             */
+            created_at: string;
+            /**
+             * Last Active At
+             * Format: date-time
+             * @description The last time the session's token was rotated, or the sign-in time.
+             */
+            last_active_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description When the session ends unless it is used again.
+             */
+            expires_at: string;
+            /**
+             * Current
+             * @description The session that made this request.
+             */
+            current: boolean;
+        };
+        /** AccountSessionList */
+        AccountSessionList: {
+            /**
+             * Sessions
+             * @description Active sessions (not signed out, not expired), newest first.
+             */
+            sessions: components["schemas"]["AccountSession"][];
+        };
+        /**
+         * AdminApiKeyRef
+         * @description An API key as the admin section names one. Never the secret or the token.
+         */
+        AdminApiKeyRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Scopes */
+            scopes: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** AdminSessionsInfo */
+        AdminSessionsInfo: {
+            /**
+             * Active
+             * @description Sessions that are not signed out and not expired.
+             */
+            active: number;
+            /**
+             * Last Active At
+             * @description The latest sign-in or token rotation among the active sessions.
+             */
+            last_active_at: string | null;
+        };
+        /** AdminSuspendRequest */
+        AdminSuspendRequest: {
+            /**
+             * Reason
+             * @description Why the account is suspended: 1 to 500 characters, no control characters.
+             */
+            reason: string;
+        };
+        /** AdminSuspension */
+        AdminSuspension: {
+            /** Suspended */
+            suspended: boolean;
+            /** Suspended At */
+            suspended_at: string | null;
+            /**
+             * Reason
+             * @description The operator's note; shown to operators only.
+             */
+            reason: string | null;
+        };
+        /** AdminUserDetail */
+        AdminUserDetail: {
+            user: components["schemas"]["AdminUserSummary"];
+            suspension: components["schemas"]["AdminSuspension"];
+            sessions: components["schemas"]["AdminSessionsInfo"];
+            /** Api Keys */
+            api_keys: components["schemas"]["AdminApiKeyRef"][];
+        };
+        /** AdminUserIdentity */
+        AdminUserIdentity: {
+            /**
+             * Provider
+             * @description The sign-in provider id.
+             */
+            provider: string;
+            /**
+             * Login
+             * @description The account's login at the provider.
+             */
+            login: string;
+        };
+        /** AdminUserPage */
+        AdminUserPage: {
+            /** Users */
+            users: components["schemas"]["AdminUserSummary"][];
+            /** Has More */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Pass as `after` for the next page.
+             */
+            next_cursor: string | null;
+        };
+        /**
+         * AdminUserSummary
+         * @description One row of the user directory, also the profile on the user page.
+         */
+        AdminUserSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string | null;
+            /** Avatar Url */
+            avatar_url: string | null;
+            /** Identities */
+            identities: components["schemas"]["AdminUserIdentity"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Login At
+             * Format: date-time
+             */
+            last_login_at: string;
+            /** Is Admin */
+            is_admin: boolean;
+            /** Suspended */
+            suspended: boolean;
+        };
+        /**
+         * ApiError
+         * @description Body of every error response.
+         */
+        ApiError: {
+            code: components["schemas"]["ApiErrorCode"];
+            /**
+             * Message
+             * @description Human-readable explanation; do not branch on it.
+             */
+            message: string;
+            /**
+             * Fields
+             * @description Per-input problems; only on `validation_failed`.
+             */
+            fields?: components["schemas"]["ApiErrorField"][] | null;
+        };
+        /**
+         * ApiErrorCode
+         * @description Machine-readable error codes. Clients branch on these, never on `message`.
+         * @enum {string}
+         */
+        ApiErrorCode: "bad_request" | "not_authenticated" | "refresh_failed" | "forbidden" | "insufficient_scope" | "origin_not_allowed" | "account_suspended" | "api_key_limit" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "validation_failed" | "rate_limited" | "internal_error" | "service_unavailable";
+        /**
+         * ApiErrorField
+         * @description One invalid input of a `validation_failed` error.
+         */
+        ApiErrorField: {
+            /**
+             * Location
+             * @description Dotted path of the input, e.g. `body.name`.
+             */
+            location: string;
+            /**
+             * Message
+             * @description What is wrong with it. Never contains the submitted value.
+             */
+            message: string;
+        };
+        /**
+         * ApiKeyScope
+         * @description What an API key may do. Products extend this enum with their own scopes.
+         *
+         *     The database stores the plain values (`text[]`, no CHECK), so adding a scope needs no
+         *     migration. A stored value that is no longer in the enum grants nothing.
+         * @enum {string}
+         */
+        ApiKeyScope: "account:read" | "api_keys:read" | "api_keys:write";
+        /** ApiKeySummary */
+        ApiKeySummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Token Prefix
+             * @description The non-secret start of the token (`ap_<public id>`), to tell keys apart.
+             */
+            token_prefix: string;
+            /** Scopes */
+            scopes: components["schemas"]["ApiKeyScope"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** ApiKeySummaryList */
+        ApiKeySummaryList: {
+            /**
+             * Api Keys
+             * @description Every active key, newest first.
+             */
+            api_keys: components["schemas"]["ApiKeySummary"][];
+        };
+        /**
+         * AuthProvider
+         * @description A sign-in provider this deployment offers.
+         */
+        AuthProvider: {
+            /**
+             * Id
+             * @description Path segment of `/auth/{provider}/login`, e.g. `github`.
+             */
+            id: string;
+            /**
+             * Name
+             * @description Display name, e.g. `GitHub`.
+             */
+            name: string;
+        };
+        /** AuthProviderList */
+        AuthProviderList: {
+            /**
+             * Providers
+             * @description The configured providers, in order.
+             */
+            providers: components["schemas"]["AuthProvider"][];
+        };
+        /** BootstrapResponse */
+        BootstrapResponse: {
+            user: components["schemas"]["SessionUser"];
+        };
         /** CheckResult */
         CheckResult: {
             status: components["schemas"]["CheckStatus"];
@@ -44,8 +640,94 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "ok" | "error";
-        /** HealthResponse */
-        HealthResponse: {
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LivenessResponse */
+        LivenessResponse: {
+            status: components["schemas"]["CheckStatus"];
+            /** Version */
+            version: string;
+        };
+        /** NewApiKey */
+        NewApiKey: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Token Prefix
+             * @description The non-secret start of the token (`ap_<public id>`), to tell keys apart.
+             */
+            token_prefix: string;
+            /** Scopes */
+            scopes: components["schemas"]["ApiKeyScope"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Token
+             * @description The API key. It is shown once and cannot be retrieved later.
+             */
+            token: string;
+        };
+        /** NewApiKeyRequest */
+        NewApiKeyRequest: {
+            /**
+             * Name
+             * @description A label for the key, 1 to 50 characters.
+             */
+            name: string;
+            /**
+             * Scopes
+             * @description What the key may do. At least one, without duplicates.
+             */
+            scopes: components["schemas"]["ApiKeyScope"][];
+            /**
+             * Expires At
+             * @description When the key stops working. Omit for a key that never expires.
+             */
+            expires_at?: string | null;
+        };
+        /** PublicAccount */
+        PublicAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Email */
+            email: string;
+            /** Avatar Url */
+            avatar_url: string | null;
+            /**
+             * Identities
+             * @description The sign-in providers linked.
+             */
+            identities: components["schemas"]["PublicIdentity"][];
+        };
+        /** PublicIdentity */
+        PublicIdentity: {
+            /** Provider */
+            provider: string;
+            /** Login */
+            login: string;
+        };
+        /** ReadinessResponse */
+        ReadinessResponse: {
             status: components["schemas"]["CheckStatus"];
             /** Version */
             version: string;
@@ -53,6 +735,70 @@ export interface components {
             checks: {
                 [key: string]: components["schemas"]["CheckResult"];
             };
+        };
+        /** RevokedSessions */
+        RevokedSessions: {
+            /**
+             * Revoked
+             * @description How many other sessions were signed out.
+             */
+            revoked: number;
+        };
+        /**
+         * SessionIdentity
+         * @description One sign-in provider account of the user.
+         */
+        SessionIdentity: {
+            /**
+             * Provider
+             * @description An identity provider id, e.g. `github`.
+             */
+            provider: string;
+            /**
+             * Login
+             * @description The handle at the provider; it can change there.
+             */
+            login: string;
+        };
+        /**
+         * SessionUser
+         * @description The signed-in user.
+         */
+        SessionUser: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Email */
+            email: string;
+            /** Avatar Url */
+            avatar_url: string | null;
+            /**
+             * Is Admin
+             * @description Whether the user may use the admin section.
+             */
+            is_admin: boolean;
+            /**
+             * Identities
+             * @description Sign-in accounts, ordered by provider.
+             */
+            identities: components["schemas"]["SessionIdentity"][];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -63,7 +809,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    health_health: {
+    health_live: {
         parameters: {
             query?: never;
             header?: never;
@@ -78,7 +824,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HealthResponse"];
+                    "application/json": components["schemas"]["LivenessResponse"];
+                };
+            };
+        };
+    };
+    health_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
                 };
             };
             /** @description Service Unavailable */
@@ -87,7 +853,711 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HealthResponse"];
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    auth_list_providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProviderList"];
+                };
+            };
+        };
+    };
+    auth_login: {
+        parameters: {
+            query?: {
+                /** @description Path inside the web app to return to. */
+                next?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description A provider `id` from `GET /auth/providers`, e.g. `github`. */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider's authorize page, or to the landing page with `auth_error` (`provider_unavailable`, `rate_limited` or `server_error`). */
+            302: {
+                headers: {
+                    /** @description Where the browser goes next. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_callback: {
+        parameters: {
+            query?: {
+                /** @description Authorization code from the provider. */
+                code?: string | null;
+                /** @description The state sent to the provider. */
+                state?: string | null;
+                /** @description OAuth error from the provider, e.g. `access_denied`. */
+                error?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description A provider `id` from `GET /auth/providers`, e.g. `github`. */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the web app (signed in) or to the landing page with `auth_error`. */
+            302: {
+                headers: {
+                    /** @description Where the browser goes next. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new access cookie, plus a new refresh cookie when it rotated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `refresh_failed`: the refresh cookie is missing, unknown, expired, revoked, reused or not a token of its session, or the user is suspended. Both session cookies are cleared. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `origin_not_allowed`: sent from an untrusted origin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    auth_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out; both session cookies cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `origin_not_allowed`: sent from an untrusted origin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    bootstrap_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapResponse"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired, the user no longer exists, or the user is suspended. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `service_unavailable`: the session cannot be checked (strict mode). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    account_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSessionList"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    account_revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedSessions"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `origin_not_allowed`: sent from an untrusted origin. `account_suspended`: the account is suspended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    api_keys_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeySummaryList"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    api_keys_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewApiKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewApiKey"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `api_key_limit`: the limit of active API keys per account is reached. `account_suspended`: the account is suspended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    api_keys_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                api_key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `account_suspended`: the account is suspended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_found`: no such API key (also for another user's or a deleted key). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    public_get_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAccount"];
+                };
+            };
+            /** @description `not_authenticated`: the API key is missing, invalid, expired or deleted. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `insufficient_scope`: the key lacks the required scope. `account_suspended`: the account is suspended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    admin_list_users: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                /** @description Only suspended (true) or active (false) accounts. */
+                suspended?: boolean | null;
+                /** @description Users older than this id. */
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_found`: the caller is not an operator, or the user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_found`: the caller is not an operator, or the user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_suspend_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSuspendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSuspension"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_found`: the caller is not an operator, or the user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `conflict`: an operator cannot suspend their own account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    admin_resume_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSuspension"];
+                };
+            };
+            /** @description `not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_found`: the caller is not an operator, or the user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description `rate_limited`: too many requests. Wait for `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

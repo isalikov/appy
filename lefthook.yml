@@ -1,49 +1,76 @@
 # Git hooks. Installed automatically by `pnpm install` (root `prepare` script)
 # and by `mise run setup`; manually: `lefthook install`.
-# pre-commit: fast, staged files only. pre-push: full checks, run sequentially
-# so a push never saturates the machine.
+# Every check runs at commit time, so a push is never held up: there is no
+# pre-push hook. pre-commit is piped (it stops at the first failure): it
+# refuses env files, fixes the staged files, then runs the full checks of each
+# area the commit touches, one area after another so a commit never saturates
+# the machine. Areas the commit does not touch are skipped.
 
 pre-commit:
-  parallel: true
+  piped: true
   jobs:
-    - name: ruff
-      glob: '*.py'
-      # --force-exclude: honour extend-exclude for explicitly passed files.
-      run: uv run ruff format --force-exclude {staged_files} && uv run ruff check --fix --force-exclude {staged_files}
-      stage_fixed: true
-
-    - name: eslint
-      glob: '*.{js,ts,vue,json,jsonc,yaml,yml,md,toml}'
-      exclude:
-        - packages/api-client/src/schema.d.ts
-        - '.claude/skills/**'
-      run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
-      stage_fixed: true
-
-    - name: rustfmt
-      glob: '*.rs'
-      run: cargo fmt --all -- {staged_files}
-      stage_fixed: true
-
     - name: no-env-files
       glob: '.env*'
       exclude:
         - .env.example
       run: 'echo "Refusing to commit env files {staged_files}" && exit 1'
 
+    - name: fix
+      group:
+        parallel: true
+        jobs:
+          - name: ruff
+            glob: '*.py'
+            # --force-exclude: honour extend-exclude for explicitly passed files.
+            run: uv run ruff format --force-exclude {staged_files} && uv run ruff check --fix --force-exclude {staged_files}
+            stage_fixed: true
+
+          - name: eslint
+            glob: '*.{js,ts,vue,json,jsonc,yaml,yml,md,toml}'
+            exclude:
+              - packages/api-client/src/schema.d.ts
+              - '.claude/skills/**'
+            run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+            stage_fixed: true
+
+          - name: rustfmt
+            glob: '*.rs'
+            run: cargo fmt --all -- {staged_files}
+            stage_fixed: true
+
+    # Ruff also formats the Python blocks in Markdown, and CI checks them
+    # (`ruff format --check .`). A job of its own after the parallel group, so it
+    # never rewrites a file eslint is fixing at the same time.
+    - name: ruff-markdown
+      glob: '*.md'
+      run: uv run ruff format --force-exclude {staged_files}
+      stage_fixed: true
+
+    - name: python
+      glob:
+        - 'apps/api/**'
+        - pyproject.toml
+        - uv.lock
+      run: uv run ruff check . && uv run mypy && uv run pytest -m "not integration" -q
+
+    - name: frontend
+      glob:
+        - 'apps/web/**'
+        - 'apps/landing/**'
+        - 'packages/**'
+        - package.json
+        - pnpm-lock.yaml
+        - 'tsconfig*.json'
+      run: pnpm typecheck && pnpm test
+
+    - name: rust
+      glob:
+        - 'apps/cli/**'
+        - Cargo.toml
+        - Cargo.lock
+      run: cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+
 commit-msg:
   jobs:
     - name: conventional-commit
       run: scripts/check-commit-msg.sh {1}
-
-pre-push:
-  parallel: false
-  jobs:
-    - name: python
-      run: uv run ruff check . && uv run mypy && uv run pytest -m "not integration" -q
-
-    - name: frontend
-      run: pnpm typecheck && pnpm test
-
-    - name: rust
-      run: cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked

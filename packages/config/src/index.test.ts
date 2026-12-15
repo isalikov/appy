@@ -12,7 +12,7 @@ describe('appUrl', () => {
   })
 
   it('ignores unrendered Caddy placeholders', () => {
-    window.__APPY_ENV__ = { PUBLIC_WEB_URL: '{{env `PUBLIC_WEB_URL`}}' }
+    window.__APPY_ENV__ = { PUBLIC_WEB_URL: '[[@env `PUBLIC_WEB_URL`@]]' }
     expect(appUrl('web')).toBe(import.meta.env.PUBLIC_WEB_URL?.replace(/\/+$/, ''))
   })
 

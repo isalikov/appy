@@ -3,7 +3,8 @@
  * http://localhost:<APP>_PORT locally and is reachable by browsers at
  * PUBLIC_<APP>_URL (both come from the root .env).
  *
- * Adding an app: add it here, to .env.example and to infra/caddy/env.js.
+ * Adding an app: add it here, to .env.example and to infra/caddy/env.js (which
+ * renders PUBLIC_<APP>_URL with the `[[@ @]]` Caddy delimiters).
  */
 export const APPS = {
   landing: 'LANDING',

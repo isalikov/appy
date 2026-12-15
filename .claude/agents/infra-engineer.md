@@ -27,5 +27,5 @@ When done, return:
 
 - Never run `docker build`, `docker compose`, workflows, installs, tests or linters locally. List them for the human instead.
 - Never commit or push.
-- Never read or edit `.env`.
+- When you add or change a variable in `.env.example`, make the same change in the root `.env`, keeping its existing values. Never print secret values.
 - Write in English.

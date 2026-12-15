@@ -34,33 +34,23 @@ def _use_probes(app: FastAPI, probes: dict[str, Probe]) -> None:
     app.dependency_overrides[get_probes] = lambda: probes
 
 
-async def test_health_ok(app: FastAPI, client: AsyncClient) -> None:
-    _use_probes(app, {"postgres": _ok, "mongo": _ok, "redis": _ok})
+async def test_live_does_not_call_any_probe(app: FastAPI, client: AsyncClient) -> None:
+    _use_probes(app, {"postgres": _fail, "mongo": _fail, "redis": _fail})
 
-    response = await client.get("/health")
+    response = await client.get("/health/live")
 
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "ok"
-    assert set(body["checks"]) == {"postgres", "mongo", "redis"}
+    assert response.json() == {"status": "ok", "version": "dev"}
 
 
-async def test_health_reports_failed_dependency(app: FastAPI, client: AsyncClient) -> None:
+async def test_ready_answers_503_when_a_probe_fails(app: FastAPI, client: AsyncClient) -> None:
     _use_probes(app, {"postgres": _ok, "mongo": _fail, "redis": _ok})
 
-    response = await client.get("/health")
+    response = await client.get("/api/health/ready")
 
     assert response.status_code == 503
     body = response.json()
     assert body["status"] == "error"
-    assert body["checks"]["mongo"] == {
-        "status": "error",
-        "latency_ms": body["checks"]["mongo"]["latency_ms"],
-        "error": "ConnectionError",
-    }
-
-
-def test_openapi_exposes_health(app: FastAPI) -> None:
-    schema = app.openapi()
-
-    assert schema["paths"]["/health"]["get"]["operationId"] == "health_health"
+    assert body["checks"]["postgres"]["status"] == "ok"
+    assert body["checks"]["mongo"]["status"] == "error"
+    assert body["checks"]["mongo"]["error"] == "ConnectionError"

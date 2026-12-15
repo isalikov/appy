@@ -11,16 +11,19 @@ The project ships a Playwright MCP server (`.mcp.json`, server `playwright`). It
 
 The usual answer is `mise run up`: one command for the whole stack. Single apps can be started on their own:
 
-Every app runs on `http://localhost:<APP>_PORT`. Ports and URLs are defined in `.env`, which you must not read. `.env.example` has the defaults, and the human can print the real values with `mise run urls`.
+Browsers use one origin, the local gateway `http://localhost:${GATEWAY_PORT}`, which routes the landing at `/`, web at `/app/` and the API at `/api/`. Apps still listen on `localhost:<APP>_PORT`, but never inspect those ports: auth cookies and redirects are bound to the gateway origin. Ports and URLs are defined in `.env`, which you must not read. `.env.example` has the defaults, and the human can print the real values with `mise run urls`.
 
 | Target | Command | URL |
 |---|---|---|
-| Web SPA | `mise run dev:web` | `PUBLIC_WEB_URL` (default http://localhost:5173) |
-| Landing (SSG) | `mise run dev:landing` | `PUBLIC_LANDING_URL` (default http://localhost:5174) |
-| Landing, production build | `pnpm --filter @appy/landing build && pnpm --filter @appy/landing preview` | same as the landing, on `LANDING_PORT` |
-| API (Swagger UI) | `mise run dev:api` | `PUBLIC_API_URL` + `/docs` (default http://localhost:8000/docs) |
+| Gateway (required for every page) | `mise run dev:gateway` | `http://localhost:${GATEWAY_PORT}` |
+| Web SPA | `mise run dev:web` | `PUBLIC_WEB_URL` (`/app/` on the gateway) |
+| Landing (SSG) | `mise run dev:landing` | `PUBLIC_LANDING_URL` (`/` on the gateway) |
+| Landing, production build | `pnpm --filter @appy/landing build && pnpm --filter @appy/landing preview` | served through the gateway like the dev landing |
+| API (Swagger UI) | `mise run dev:api` | `PUBLIC_API_URL` + `/docs` (`/api/docs` on the gateway) |
 
-If the defaults do not respond, ask the human for the values from `mise run urls`. Frontends call the API directly at `PUBLIC_API_URL`, so a page that needs data requires the whole stack. Ask the human for `mise run up`, which starts infra, the API, the worker and every frontend. Cross-app flows, such as landing → login → app, follow the `PUBLIC_*_URL` values.
+If the defaults do not respond, ask the human for the values from `mise run urls`. Frontends call the API at `PUBLIC_API_URL` through the gateway, so a page that needs data requires the whole stack. Ask the human for `mise run up`, which starts infra, the API, the worker, every frontend and the gateway. Cross-app flows, such as landing → login → app, follow the `PUBLIC_*_URL` values.
+
+Authenticated pages (`/app/`) need a session. Either the human logs in with a real GitHub account in the browser (you cannot do the GitHub login), or you mock `GET /api/bootstrap` through Playwright request routing (a 200 `{ "user": … }` body for the signed-in state, 401 for the anonymous one). Never submit the GitHub login with credentials.
 
 If a URL does not respond, tell the human the exact command and wait. Never start it yourself; the guard hook blocks that anyway.
 

@@ -35,6 +35,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked -p appy-cli --target ${{ matrix.target }}
+        env:
+          APPY_VERSION: ${{ github.ref_name }}
       - name: Package
         run: |
           name="${BIN}-${GITHUB_REF_NAME}-${{ matrix.target }}"

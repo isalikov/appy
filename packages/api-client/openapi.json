@@ -2,24 +2,46 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Appy API",
-    "version": "0.1.0"
+    "version": "dev"
   },
   "paths": {
-    "/health": {
+    "/health/live": {
       "get": {
         "tags": [
           "health"
         ],
-        "summary": "Service health",
-        "description": "Pings every backing service. Returns 503 when any of them is unavailable.",
-        "operationId": "health_health",
+        "summary": "Liveness",
+        "description": "Answers while the process serves requests. Never touches backing services.",
+        "operationId": "health_live",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/LivenessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness",
+        "description": "Pings every backing service. Returns 503 when any of them is unavailable.",
+        "operationId": "health_ready",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
                 }
               }
             }
@@ -29,7 +51,1028 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List sign-in providers",
+        "description": "The providers this deployment is configured for. Unconfigured ones are absent.",
+        "operationId": "auth_list_providers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviderList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/{provider}/login": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start sign-in",
+        "description": "Browser navigation. Stores a single-use state with a PKCE verifier, sets the state cookie and redirects to the provider. `next` is the path inside the web app to land on after signing in; any other value is ignored. An unknown or unconfigured provider, a store failure or too many attempts from the client's network redirect to the landing page with `auth_error`.",
+        "operationId": "auth_login",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A provider `id` from `GET /auth/providers`, e.g. `github`.",
+              "title": "Provider"
+            },
+            "description": "A provider `id` from `GET /auth/providers`, e.g. `github`."
+          },
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Path inside the web app to return to.",
+              "title": "Next"
+            },
+            "description": "Path inside the web app to return to."
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the provider's authorize page, or to the landing page with `auth_error` (`provider_unavailable`, `rate_limited` or `server_error`).",
+            "headers": {
+              "Location": {
+                "description": "Where the browser goes next.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/{provider}/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Finish sign-in",
+        "description": "The provider sends the browser here. On success the session cookies are set and the browser goes to the web app; otherwise it goes to the landing page with `auth_error=<code>`. The state cookie is cleared either way.",
+        "operationId": "auth_callback",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A provider `id` from `GET /auth/providers`, e.g. `github`.",
+              "title": "Provider"
+            },
+            "description": "A provider `id` from `GET /auth/providers`, e.g. `github`."
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Authorization code from the provider.",
+              "title": "Code"
+            },
+            "description": "Authorization code from the provider."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The state sent to the provider.",
+              "title": "State"
+            },
+            "description": "The state sent to the provider."
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OAuth error from the provider, e.g. `access_denied`.",
+              "title": "Error"
+            },
+            "description": "OAuth error from the provider, e.g. `access_denied`."
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the web app (signed in) or to the landing page with `auth_error`.",
+            "headers": {
+              "Location": {
+                "description": "Where the browser goes next.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Renew the session",
+        "description": "Trades the refresh cookie for a new access cookie. The refresh token rotates on every use; a request that raced a rotation within the grace window gets an access cookie only. Replaying the token that was just replaced, after the grace window, revokes the whole session; any other unrecognised token is rejected without revoking anything. A suspended user's session ends here.",
+        "operationId": "auth_refresh",
+        "responses": {
+          "204": {
+            "description": "A new access cookie, plus a new refresh cookie when it rotated."
+          },
+          "401": {
+            "description": "`refresh_failed`: the refresh cookie is missing, unknown, expired, revoked, reused or not a token of its session, or the user is suspended. Both session cookies are cleared.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`origin_not_allowed`: sent from an untrusted origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign out",
+        "description": "Clears both session cookies and revokes the session the refresh cookie belongs to. Always succeeds: signing out without a valid session is a no-op, and the cookies are cleared even when the revocation fails.",
+        "operationId": "auth_logout",
+        "responses": {
+          "204": {
+            "description": "Signed out; both session cookies cleared."
+          },
+          "403": {
+            "description": "`origin_not_allowed`: sent from an untrusted origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ]
+      }
+    },
+    "/bootstrap": {
+      "get": {
+        "tags": [
+          "bootstrap"
+        ],
+        "summary": "Start-up data",
+        "description": "The signed-in user, identified by the access cookie.",
+        "operationId": "bootstrap_read",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired, the user no longer exists, or the user is suspended. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`service_unavailable`: the session cannot be checked (strict mode).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ]
+      }
+    },
+    "/account/sessions": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "List active sessions",
+        "description": "The user's sessions that are not signed out and not expired, newest first. `current` marks the session that made this request.",
+        "operationId": "account_list_sessions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSessionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ]
+      }
+    },
+    "/account/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Sign out the other sessions",
+        "description": "Revokes every other active session of the user; the current session is untouched. Their refresh tokens stop working at once. Their access tokens are refused at once in strict mode and otherwise stay valid until they expire (at most the access token lifetime).",
+        "operationId": "account_revoke_other_sessions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`origin_not_allowed`: sent from an untrusted origin. `account_suspended`: the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ]
+      }
+    },
+    "/api-keys": {
+      "get": {
+        "tags": [
+          "api_keys"
+        ],
+        "summary": "List API keys",
+        "description": "Every active API key of the signed-in user, newest first. Never the secrets.",
+        "operationId": "api_keys_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeySummaryList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "api_keys"
+        ],
+        "summary": "Create an API key",
+        "description": "The token in the response is shown once and cannot be retrieved again.",
+        "operationId": "api_keys_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewApiKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`api_key_limit`: the limit of active API keys per account is reached. `account_suspended`: the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ]
+      }
+    },
+    "/api-keys/{api_key_id}": {
+      "delete": {
+        "tags": [
+          "api_keys"
+        ],
+        "summary": "Delete an API key",
+        "description": "The key stops working at once.",
+        "operationId": "api_keys_delete",
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "api_key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Api Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing, invalid or expired. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`account_suspended`: the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such API key (also for another user's or a deleted key).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get the account",
+        "description": "The account behind the API key. Needs the `account:read` scope.",
+        "operationId": "public_get_account",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the API key is missing, invalid, expired or deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient_scope`: the key lacks the required scope. `account_suspended`: the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List users",
+        "description": "Accounts, newest first. `q` is a user id (exact) or a part of the email, name or login at a provider.",
+        "operationId": "admin_list_users",
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 254
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "suspended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only suspended (true) or active (false) accounts.",
+              "title": "Suspended"
+            },
+            "description": "Only suspended (true) or active (false) accounts."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Users older than this id.",
+              "title": "After"
+            },
+            "description": "Users older than this id."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the caller is not an operator, or the user does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{user_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get a user",
+        "description": "The profile, suspension, sessions summary and API-key references. No secrets.",
+        "operationId": "admin_get_user",
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the caller is not an operator, or the user does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{user_id}/suspend": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Suspend a user",
+        "description": "Revokes every session of the account and blocks sign-in, refresh and API keys. Suspending again keeps the first suspension time and replaces the reason. An operator cannot suspend themselves.",
+        "operationId": "admin_suspend_user",
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSuspendRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSuspension"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the caller is not an operator, or the user does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: an operator cannot suspend their own account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{user_id}/resume": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Resume a user",
+        "description": "Lifts the suspension and clears its reason. Revoked sessions stay revoked, so the user signs in again. Resuming an account that is not suspended is a no-op.",
+        "operationId": "admin_resume_user",
+        "security": [
+          {
+            "AccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSuspension"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`not_authenticated`: the access cookie is missing or invalid, or its session has ended. Refresh the session, then retry once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the caller is not an operator, or the user does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -40,6 +1083,585 @@
   },
   "components": {
     "schemas": {
+      "AccountSession": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the user signed in."
+          },
+          "last_active_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Active At",
+            "description": "The last time the session's token was rotated, or the sign-in time."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "When the session ends unless it is used again."
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "description": "The session that made this request."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "last_active_at",
+          "expires_at",
+          "current"
+        ],
+        "title": "AccountSession"
+      },
+      "AccountSessionList": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/AccountSession"
+            },
+            "type": "array",
+            "title": "Sessions",
+            "description": "Active sessions (not signed out, not expired), newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sessions"
+        ],
+        "title": "AccountSessionList"
+      },
+      "AdminApiKeyRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ],
+        "title": "AdminApiKeyRef",
+        "description": "An API key as the admin section names one. Never the secret or the token."
+      },
+      "AdminSessionsInfo": {
+        "properties": {
+          "active": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active",
+            "description": "Sessions that are not signed out and not expired."
+          },
+          "last_active_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active At",
+            "description": "The latest sign-in or token rotation among the active sessions."
+          }
+        },
+        "type": "object",
+        "required": [
+          "active",
+          "last_active_at"
+        ],
+        "title": "AdminSessionsInfo"
+      },
+      "AdminSuspendRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Why the account is suspended: 1 to 500 characters, no control characters."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "AdminSuspendRequest"
+      },
+      "AdminSuspension": {
+        "properties": {
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "The operator's note; shown to operators only."
+          }
+        },
+        "type": "object",
+        "required": [
+          "suspended",
+          "suspended_at",
+          "reason"
+        ],
+        "title": "AdminSuspension"
+      },
+      "AdminUserDetail": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AdminUserSummary"
+          },
+          "suspension": {
+            "$ref": "#/components/schemas/AdminSuspension"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/AdminSessionsInfo"
+          },
+          "api_keys": {
+            "items": {
+              "$ref": "#/components/schemas/AdminApiKeyRef"
+            },
+            "type": "array",
+            "title": "Api Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "suspension",
+          "sessions",
+          "api_keys"
+        ],
+        "title": "AdminUserDetail"
+      },
+      "AdminUserIdentity": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "The sign-in provider id."
+          },
+          "login": {
+            "type": "string",
+            "title": "Login",
+            "description": "The account's login at the provider."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "login"
+        ],
+        "title": "AdminUserIdentity"
+      },
+      "AdminUserPage": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserSummary"
+            },
+            "type": "array",
+            "title": "Users"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `after` for the next page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "users",
+          "has_more",
+          "next_cursor"
+        ],
+        "title": "AdminUserPage"
+      },
+      "AdminUserSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserIdentity"
+            },
+            "type": "array",
+            "title": "Identities"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_login_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Login At"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "avatar_url",
+          "identities",
+          "created_at",
+          "last_login_at",
+          "is_admin",
+          "suspended"
+        ],
+        "title": "AdminUserSummary",
+        "description": "One row of the user directory, also the profile on the user page."
+      },
+      "ApiError": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ApiErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable explanation; do not branch on it."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ApiErrorField"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "Per-input problems; only on `validation_failed`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ApiError",
+        "description": "Body of every error response."
+      },
+      "ApiErrorCode": {
+        "type": "string",
+        "enum": [
+          "bad_request",
+          "not_authenticated",
+          "refresh_failed",
+          "forbidden",
+          "insufficient_scope",
+          "origin_not_allowed",
+          "account_suspended",
+          "api_key_limit",
+          "not_found",
+          "method_not_allowed",
+          "conflict",
+          "payload_too_large",
+          "validation_failed",
+          "rate_limited",
+          "internal_error",
+          "service_unavailable"
+        ],
+        "title": "ApiErrorCode",
+        "description": "Machine-readable error codes. Clients branch on these, never on `message`."
+      },
+      "ApiErrorField": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "Dotted path of the input, e.g. `body.name`."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What is wrong with it. Never contains the submitted value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "message"
+        ],
+        "title": "ApiErrorField",
+        "description": "One invalid input of a `validation_failed` error."
+      },
+      "ApiKeyScope": {
+        "type": "string",
+        "enum": [
+          "account:read",
+          "api_keys:read",
+          "api_keys:write"
+        ],
+        "title": "ApiKeyScope",
+        "description": "What an API key may do. Products extend this enum with their own scopes.\n\nThe database stores the plain values (`text[]`, no CHECK), so adding a scope needs no\nmigration. A stored value that is no longer in the enum grants nothing."
+      },
+      "ApiKeySummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "token_prefix": {
+            "type": "string",
+            "title": "Token Prefix",
+            "description": "The non-secret start of the token (`ap_<public id>`), to tell keys apart."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "token_prefix",
+          "scopes",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ],
+        "title": "ApiKeySummary"
+      },
+      "ApiKeySummaryList": {
+        "properties": {
+          "api_keys": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeySummary"
+            },
+            "type": "array",
+            "title": "Api Keys",
+            "description": "Every active key, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_keys"
+        ],
+        "title": "ApiKeySummaryList"
+      },
+      "AuthProvider": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Path segment of `/auth/{provider}/login`, e.g. `github`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name, e.g. `GitHub`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AuthProvider",
+        "description": "A sign-in provider this deployment offers."
+      },
+      "AuthProviderList": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/AuthProvider"
+            },
+            "type": "array",
+            "title": "Providers",
+            "description": "The configured providers, in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers"
+        ],
+        "title": "AuthProviderList"
+      },
+      "BootstrapResponse": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "BootstrapResponse"
+      },
       "CheckResult": {
         "properties": {
           "status": {
@@ -77,7 +1699,217 @@
         ],
         "title": "CheckStatus"
       },
-      "HealthResponse": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LivenessResponse": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CheckStatus"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "LivenessResponse"
+      },
+      "NewApiKey": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "token_prefix": {
+            "type": "string",
+            "title": "Token Prefix",
+            "description": "The non-secret start of the token (`ap_<public id>`), to tell keys apart."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "The API key. It is shown once and cannot be retrieved later."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "token_prefix",
+          "scopes",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "token"
+        ],
+        "title": "NewApiKey"
+      },
+      "NewApiKeyRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "description": "A label for the key, 1 to 50 characters."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Scopes",
+            "description": "What the key may do. At least one, without duplicates."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the key stops working. Omit for a key that never expires."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "title": "NewApiKeyRequest"
+      },
+      "PublicAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/PublicIdentity"
+            },
+            "type": "array",
+            "title": "Identities",
+            "description": "The sign-in providers linked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "avatar_url",
+          "identities"
+        ],
+        "title": "PublicAccount"
+      },
+      "PublicIdentity": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "login": {
+            "type": "string",
+            "title": "Login"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "login"
+        ],
+        "title": "PublicIdentity"
+      },
+      "ReadinessResponse": {
         "properties": {
           "status": {
             "$ref": "#/components/schemas/CheckStatus"
@@ -100,7 +1932,161 @@
           "version",
           "checks"
         ],
-        "title": "HealthResponse"
+        "title": "ReadinessResponse"
+      },
+      "RevokedSessions": {
+        "properties": {
+          "revoked": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revoked",
+            "description": "How many other sessions were signed out."
+          }
+        },
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "title": "RevokedSessions"
+      },
+      "SessionIdentity": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "An identity provider id, e.g. `github`."
+          },
+          "login": {
+            "type": "string",
+            "title": "Login",
+            "description": "The handle at the provider; it can change there."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "login"
+        ],
+        "title": "SessionIdentity",
+        "description": "One sign-in provider account of the user."
+      },
+      "SessionUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin",
+            "description": "Whether the user may use the admin section."
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/SessionIdentity"
+            },
+            "type": "array",
+            "title": "Identities",
+            "description": "Sign-in accounts, ordered by provider."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "avatar_url",
+          "is_admin",
+          "identities"
+        ],
+        "title": "SessionUser",
+        "description": "The signed-in user."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "RefreshCookie": {
+        "type": "apiKey",
+        "description": "Opaque, rotating refresh token, set by the API (`HttpOnly`, `/auth` only).",
+        "in": "cookie",
+        "name": "appy_refresh"
+      },
+      "AccessCookie": {
+        "type": "apiKey",
+        "description": "Short-lived access JWT, set by the API (`HttpOnly`).",
+        "in": "cookie",
+        "name": "appy_access"
+      },
+      "ApiKey": {
+        "type": "http",
+        "description": "An API key: `Authorization: Bearer ap_...`.",
+        "scheme": "bearer"
       }
     }
   }

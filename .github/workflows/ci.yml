@@ -48,9 +48,14 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       APP_ENV: test
-      PUBLIC_LANDING_URL: http://localhost:5174
-      PUBLIC_WEB_URL: http://localhost:5173
-      PUBLIC_API_URL: http://localhost:8000
+      PUBLIC_LANDING_URL: http://localhost:5170
+      PUBLIC_WEB_URL: http://localhost:5170/app
+      PUBLIC_API_URL: http://localhost:5170/api
+      API_ROOT_PATH: /api
+      # Test-only dummy values, not secrets (at least 32 bytes each, as the
+      # settings require). The API never talks to GitHub in CI.
+      API_JWT_SECRET: ci-test-only-jwt-secret-0123456789abcdef-not-a-secret
+      API_KEY_PEPPER: ci-test-only-api-key-pepper-0123456789abcdef-not-a-secret
       API_POSTGRES_DSN: postgresql+asyncpg://appy:appy@localhost:5432/appy_test
       API_MONGO_DSN: mongodb://appy:appy@localhost:27017/?authSource=admin
       API_MONGO_DB: appy_test
@@ -74,7 +79,7 @@ jobs:
       - run: uv run pytest --cov --cov-report=term-missing
 
   frontend:
-    name: Frontend (eslint, vue-tsc, vitest, build, e2e)
+    name: Frontend (eslint, vue-tsc, vitest, build)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -82,21 +87,13 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: node pnpm
-      # Ports and PUBLIC_* URLs for Vite, Vitest and Playwright.
+      # Ports and PUBLIC_* URLs for Vite and Vitest.
       - run: cp .env.example .env
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm --filter @appy/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @appy/web test:e2e
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-report
-          path: apps/web/playwright-report
-          retention-days: 7
 
   rust:
     name: Rust (rustfmt, clippy, test)

@@ -17,16 +17,18 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter @appy/web...
 # PUBLIC_* URLs are environment-specific, so the bundle gets Caddy placeholders
-# and the real values are rendered at request time from the container env.
-ENV PUBLIC_LANDING_URL='{{env `PUBLIC_LANDING_URL`}}' \
-    PUBLIC_WEB_URL='{{env `PUBLIC_WEB_URL`}}' \
-    PUBLIC_API_URL='{{env `PUBLIC_API_URL`}}'
+# ([[@ @]] template delimiters, see the Caddyfile) and the real values are
+# rendered at request time from the container env.
+ENV PUBLIC_LANDING_URL='[[@env `PUBLIC_LANDING_URL`@]]' \
+    PUBLIC_WEB_URL='[[@env `PUBLIC_WEB_URL`@]]' \
+    PUBLIC_API_URL='[[@env `PUBLIC_API_URL`@]]'
 RUN pnpm --filter @appy/web build
 
 FROM caddy:2-alpine
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/apps/web/dist /srv
-COPY infra/caddy/env.js /srv/env.js
+# The bundle is built with base /app/ and served under that prefix.
+COPY --from=build /repo/apps/web/dist /srv/app
+COPY infra/caddy/env.js /srv/app/env.js
 ENV XDG_CONFIG_HOME=/tmp/caddy/config XDG_DATA_HOME=/tmp/caddy/data
 USER nobody
 EXPOSE 8080

@@ -1,5 +1,7 @@
 # Local infrastructure only. Applications run on the host via `mise run dev:*`.
-# Values come from .env (see .env.example).
+# Values come from .env (see .env.example). Ports are published on 127.0.0.1
+# only: the default credentials (and Redis without a password) must not be
+# reachable from the local network.
 
 name: appy
 
@@ -12,7 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-appy}
       POSTGRES_DB: ${POSTGRES_DB:-appy}
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-15432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -29,7 +31,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-appy}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-appy}
     ports:
-      - '${MONGO_PORT:-27017}:27017'
+      - '127.0.0.1:${MONGO_PORT:-17017}:27017'
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -43,7 +45,7 @@ services:
     restart: unless-stopped
     command: [redis-server, --appendonly, yes]
     ports:
-      - '${REDIS_PORT:-6379}:6379'
+      - '127.0.0.1:${REDIS_PORT:-16379}:6379'
     volumes:
       - redis-data:/data
     healthcheck:

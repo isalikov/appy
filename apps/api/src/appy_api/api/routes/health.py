@@ -1,3 +1,12 @@
+"""Liveness and readiness.
+
+- `/health/live` answers as long as the process serves requests and never
+  touches backing services: container healthchecks and liveness probes use it,
+  so an outage of Postgres, MongoDB or Redis does not get the API restarted.
+- `/health/ready` pings every backing service and returns 503 when any of them
+  is down: load balancers and readiness probes use it to stop routing traffic.
+"""
+
 import asyncio
 import time
 from enum import StrEnum
@@ -9,7 +18,7 @@ from pydantic import BaseModel, Field
 from appy_api.api.deps import ProbesDep, SettingsDep
 from appy_api.resources import Probe
 
-router = APIRouter(tags=["health"])
+router = APIRouter(prefix="/health", tags=["health"])
 log = structlog.get_logger(__name__)
 
 
@@ -24,7 +33,12 @@ class CheckResult(BaseModel):
     error: str | None = None
 
 
-class HealthResponse(BaseModel):
+class LivenessResponse(BaseModel):
+    status: CheckStatus
+    version: str
+
+
+class ReadinessResponse(BaseModel):
     status: CheckStatus
     version: str
     checks: dict[str, CheckResult]
@@ -46,12 +60,21 @@ async def _run_probe(name: str, probe: Probe, limit_seconds: float) -> CheckResu
 
 
 @router.get(
-    "/health",
-    summary="Service health",
-    description="Pings every backing service. Returns 503 when any of them is unavailable.",
-    responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": HealthResponse}},
+    "/live",
+    summary="Liveness",
+    description="Answers while the process serves requests. Never touches backing services.",
 )
-async def health(probes: ProbesDep, settings: SettingsDep, response: Response) -> HealthResponse:
+async def live(settings: SettingsDep) -> LivenessResponse:
+    return LivenessResponse(status=CheckStatus.OK, version=settings.version)
+
+
+@router.get(
+    "/ready",
+    summary="Readiness",
+    description="Pings every backing service. Returns 503 when any of them is unavailable.",
+    responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadinessResponse}},
+)
+async def ready(probes: ProbesDep, settings: SettingsDep, response: Response) -> ReadinessResponse:
     names = list(probes)
     results = await asyncio.gather(
         *(_run_probe(name, probes[name], settings.health_timeout_seconds) for name in names)
@@ -60,7 +83,7 @@ async def health(probes: ProbesDep, settings: SettingsDep, response: Response) -
     healthy = all(check.status is CheckStatus.OK for check in checks.values())
     if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    return HealthResponse(
+    return ReadinessResponse(
         status=CheckStatus.OK if healthy else CheckStatus.ERROR,
         version=settings.version,
         checks=checks,

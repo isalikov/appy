@@ -1,0 +1,29 @@
+# Local gateway: one origin in front of the apps, mirroring the production
+# ingress. Run by `mise run dev:gateway`; {$VAR} placeholders come from the
+# root .env that mise loads. Prefixes are never stripped: the web bundle is
+# built with base /app/ and the API runs with API_ROOT_PATH=/api.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://:{$GATEWAY_PORT} {
+	# Loopback only: the gateway is not exposed to the LAN.
+	bind 127.0.0.1 [::1]
+
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy localhost:{$API_PORT}
+	}
+
+	# Vite's dev server answers a bare /app with 404.
+	redir /app /app/ 308
+	handle /app/* {
+		reverse_proxy localhost:{$WEB_PORT}
+	}
+
+	handle {
+		reverse_proxy localhost:{$LANDING_PORT}
+	}
+}

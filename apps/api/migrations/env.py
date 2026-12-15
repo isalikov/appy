@@ -5,13 +5,15 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from appy_api.models import Base
-from appy_api.settings import get_settings
+from appy_api.settings import PostgresSettings
 
 target_metadata = Base.metadata
 
 
 def _url() -> str:
-    return str(get_settings().postgres_dsn)
+    # Only the Postgres settings: migrations must not need Mongo, Redis or the
+    # public URLs of the apps.
+    return str(PostgresSettings().postgres_dsn)
 
 
 def run_migrations_offline() -> None:

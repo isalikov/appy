@@ -20,9 +20,17 @@ const BUILD_TIME: Record<PublicUrlKey, string | undefined> = {
   PUBLIC_API_URL: import.meta.env.PUBLIC_API_URL,
 }
 
+/**
+ * Opening delimiter of the Caddy templates that render PUBLIC_* values in
+ * containers: `[[@env \`PUBLIC_WEB_URL\`@]]` (see the frontend Dockerfiles,
+ * Caddyfiles and infra/caddy/env.js). Not Go's default `{{`, so pre-rendered
+ * page content containing `{{` is served as is.
+ */
+const PLACEHOLDER_OPEN = '[[@'
+
 function usable(value: string | undefined): value is string {
-  // An unrendered Caddy template ("{{env ...}}") means "not configured".
-  return !!value && !value.includes('{{')
+  // An unrendered Caddy placeholder means "not configured".
+  return !!value && !value.includes(PLACEHOLDER_OPEN)
 }
 
 /**

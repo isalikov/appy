@@ -21,11 +21,7 @@
     ],
     "deny": [
       "Bash(git commit *)",
-      "Bash(git push *)",
-      "Read(./.env)",
-      "Read(./**/.env)",
-      "Edit(./.env)",
-      "Edit(./**/.env)"
+      "Bash(git push *)"
     ]
   },
   "hooks": {

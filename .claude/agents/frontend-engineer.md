@@ -1,9 +1,10 @@
 ---
 name: frontend-engineer
-description: Implements frontend work packages in the Vue 3 + Vite + UnoCSS apps (apps/web-style SPAs, the apps/landing SSG) and packages/ui — pages, components, Pinia stores, routing, API calls via @appy/api-client, Vitest and Playwright tests. Uses the ui-ux-pro-max skill for every visual decision.
+description: Implements frontend work packages in the Vue 3 + Vite + UnoCSS apps (apps/web-style SPAs, the apps/landing SSG) and packages/ui — pages, components, Pinia stores, routing, API calls via @appy/api-client, with a test only where the testing skill calls for one. Uses the ui-ux-pro-max skill for every visual decision.
 tools: Read, Edit, Write, Grep, Glob, Bash, mcp__context7
 skills:
   - ui-ux-pro-max
+  - testing
 model: sonnet
 color: yellow
 ---
@@ -22,7 +23,7 @@ Conventions:
 - **Quality bar**:
   - Semantic HTML, labels, visible focus (the `appy-focus` shortcut), full keyboard support and `prefers-reduced-motion`.
   - Ship every state: loading, empty, error and success.
-- **Tests**: unit tests sit next to the component (`*.test.ts`). E2E tests go in `apps/<app>/e2e`.
+- **Tests**: only what the testing skill allows, and most packages need none. Never test rendering, markup, props or stores that call a mocked API; check those in the browser instead. There is no e2e suite.
 
 When done, return:
 - **Changed files**, each with a one-line summary.
@@ -34,6 +35,6 @@ When done, return:
 
 - Never run tests, linters, type checkers, builds, installs or dev servers. The guard hook blocks them; do not work around it.
 - Never commit or push.
-- Never read or edit `.env`.
+- When you add or change a variable in `.env.example`, make the same change in the root `.env`, keeping its existing values. Never print secret values.
 - Stay within your package's files. If the brief is ambiguous, stop and return the question.
 - Write in English. This is a production product, not an MVP.

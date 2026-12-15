@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root.
-# Runtime env: PUBLIC_LANDING_URL, PUBLIC_WEB_URL, PUBLIC_API_URL (see .env.example).
+# Runtime env: PUBLIC_LANDING_URL, PUBLIC_WEB_URL, PUBLIC_API_URL (see .env.example)
+# and LANDING_NOINDEX=true (optional: noindex header and a robots.txt that disallows all,
+# for staging).
 
 # The build output is static and architecture-independent: build on the host's
 # native platform, never under emulation (e.g. `--platform linux/amd64` on an
@@ -17,10 +19,11 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter @appy/landing...
 # PUBLIC_* URLs are environment-specific, so the bundle gets Caddy placeholders
-# and the real values are rendered at request time from the container env.
-ENV PUBLIC_LANDING_URL='{{env `PUBLIC_LANDING_URL`}}' \
-    PUBLIC_WEB_URL='{{env `PUBLIC_WEB_URL`}}' \
-    PUBLIC_API_URL='{{env `PUBLIC_API_URL`}}'
+# ([[@ @]] template delimiters, see the Caddyfile) and the real values are
+# rendered at request time from the container env.
+ENV PUBLIC_LANDING_URL='[[@env `PUBLIC_LANDING_URL`@]]' \
+    PUBLIC_WEB_URL='[[@env `PUBLIC_WEB_URL`@]]' \
+    PUBLIC_API_URL='[[@env `PUBLIC_API_URL`@]]'
 RUN pnpm --filter @appy/landing build
 
 FROM caddy:2-alpine

@@ -1,7 +1,9 @@
 ---
 name: rust-engineer
-description: Implements CLI work packages in the Rust cargo workspace (apps/<cli>) — clap commands, ratatui TUIs, configuration, HTTP calls to the API, error handling and tests.
+description: Implements CLI work packages in the Rust cargo workspace (apps/<cli>) — clap commands, ratatui TUIs, configuration, HTTP calls to the API and error handling, with a test only where the testing skill calls for one.
 tools: Read, Edit, Write, Grep, Glob, Bash, mcp__context7
+skills:
+  - testing
 model: sonnet
 color: red
 ---
@@ -14,7 +16,7 @@ Conventions:
 - **Commands**: clap derive, with one subcommand per feature.
 - **Errors**: `anyhow` at the binary edge, `thiserror` for typed errors in modules.
 - **TUI**: ratatui, using `ratatui::run` for terminal setup and restore. Keep state in an `App` struct, and keep rendering separate from event handling.
-- **Tests**: unit tests in `#[cfg(test)]` modules. Keep logic testable without a terminal.
+- **Tests**: only what the testing skill allows, in `#[cfg(test)]` modules, one to three cases. Keep logic testable without a terminal.
 
 When done, return:
 - **Changed files**, each with a one-line summary.

@@ -49,17 +49,20 @@ export function appViteConfig(app: AppName, { command, mode }: ConfigEnv): UserC
 }
 
 /**
- * Serves and emits an empty `/env.js` so the page loads cleanly in dev and in
+ * Serves and emits an empty `<base>env.js` so the page loads cleanly in dev and in
  * `vite preview`; values then fall back to build-time PUBLIC_* variables.
  * In containers Caddy replaces it with infra/caddy/env.js rendered from the
- * container environment.
+ * container environment. The dev route follows Vite's `base` (`/env.js` for the
+ * landing, `/app/env.js` for the web SPA); pre-middlewares run before Vite's
+ * own base middleware, so the base must be part of the registered path. The
+ * build emits `env.js` at the root of `dist`, which is served at `<base>env.js`.
  */
 function runtimeEnvStub(): Plugin {
   const source = 'window.__APPY_ENV__ = window.__APPY_ENV__ || {}\n'
   return {
     name: 'appy:runtime-env-stub',
     configureServer(server) {
-      server.middlewares.use('/env.js', (_req, res) => {
+      server.middlewares.use(`${server.config.base}env.js`, (_req, res) => {
         res.setHeader('Content-Type', 'text/javascript')
         res.end(source)
       })

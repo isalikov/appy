@@ -12,11 +12,14 @@ You never start servers. If the URL does not respond, stop and ask the human to 
 
 | App | Command | URL |
 |---|---|---|
-| web SPA | `mise run dev:web` | `PUBLIC_WEB_URL` |
-| landing | `mise run dev:landing` | `PUBLIC_LANDING_URL` |
-| API docs | `mise run dev:api` | `PUBLIC_API_URL` + `/docs` |
+| gateway | `mise run dev:gateway` | `http://localhost:${GATEWAY_PORT}` |
+| web SPA | `mise run dev:web` | `PUBLIC_WEB_URL` (`/app/` on the gateway) |
+| landing | `mise run dev:landing` | `PUBLIC_LANDING_URL` (`/` on the gateway) |
+| API docs | `mise run dev:api` | `PUBLIC_API_URL` + `/docs` (`/api/docs`) |
 
-Every app runs on `localhost:<APP>_PORT`. The defaults are in `.env.example`; never read `.env`. If the defaults do not respond, ask for the output of `mise run urls`.
+Always inspect through the gateway origin (`http://localhost:${GATEWAY_PORT}/` for the landing, `/app/` for web), never an app's own `localhost:<APP>_PORT`: auth breaks there. The defaults are in `.env.example`; never read `.env`. If the defaults do not respond, ask for the output of `mise run urls`.
+
+Authenticated pages need a session: ask the human to log in with GitHub in the browser, or mock `GET /api/bootstrap` with Playwright request routing (200 `{ "user": … }` or 401). You cannot do the GitHub login yourself.
 
 For every page you are asked about:
 1. Navigate there and wait for the network to settle.

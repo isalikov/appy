@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import (
@@ -35,6 +35,8 @@ def create_engine(settings: Settings) -> AsyncEngine:
         max_overflow=settings.postgres_max_overflow,
         pool_pre_ping=True,
         echo=settings.postgres_echo,
+        # Bound values can be email addresses or tokens: keep them out of error texts and logs.
+        hide_parameters=True,
     )
 
 
@@ -42,8 +44,12 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def session_scope(factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
-    """One session per request; commits on success, rolls back on error."""
+async def session_scope(factory: async_sessionmaker[AsyncSession]) -> AsyncGenerator[AsyncSession]:
+    """One session per unit of work; commits on success, rolls back on error.
+
+    In FastAPI use it only through `SessionDep`, which closes it before the
+    response is sent.
+    """
     async with factory() as session:
         try:
             yield session

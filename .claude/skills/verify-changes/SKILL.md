@@ -29,10 +29,10 @@ If a model changed, ask the human to create and apply the migration: `mise run d
 ```sh
 pnpm exec eslint --fix <changed files>
 pnpm --filter <package> typecheck
-pnpm --filter <package> test
+pnpm --filter <package> test     # only packages that have tests
 ```
 
-Build only when you touched build config, routing or SSG: `pnpm --filter <package> build`. Leave e2e (`test:e2e`) to CI unless the change is e2e-specific.
+Build only when you touched build config, routing or SSG: `pnpm --filter <package> build`. There is no e2e suite.
 
 ## Rust CLI (`apps/cli/**`, `Cargo.toml`)
 
@@ -45,6 +45,10 @@ cargo test -p <crate> --locked
 ## Infra (Dockerfiles, compose, workflows)
 
 Do not build images or run compose. Re-read the changes against the conventions in `AGENTS.md`. Validate YAML by reading it carefully, and run `lefthook validate` when `lefthook.yml` changed. List the manual checks for the human.
+
+## Tests
+
+The suite is deliberately small (testing skill). If a check fails in a test that the testing skill rules out, delete that test instead of repairing it, and say so in the report.
 
 ## Reporting
 

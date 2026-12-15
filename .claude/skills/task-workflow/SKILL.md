@@ -37,6 +37,7 @@ Launch the engineer agents (`backend-engineer`, `frontend-engineer`, `rust-engin
 - the exact files
 - the contracts
 - the acceptance criteria
+- the tests, if any (testing skill: usually none)
 - a reminder that the agent must not run checks
 
 Integrate their reports yourself. If a contract changed, regenerate the API client (`mise run api:openapi`) once, from the main session.

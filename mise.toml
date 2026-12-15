@@ -8,6 +8,7 @@ python = "3.14.8"
 uv = "0.13.3"
 rust = { version = "1.99.1", components = "rustfmt,clippy" }
 lefthook = "2.2.2"
+caddy = "2.11.9"
 
 [env]
 # Local development reads configuration from the root .env (never committed).
@@ -32,12 +33,18 @@ run = [
 
 # ---------------------------------------------------------------- local stack
 
+[tasks."env:check"]
+description = "Fail fast when the root .env is missing"
+hide = true
+run = 'test -f .env || { echo "✖ .env is missing: run \`mise run setup\` first (it copies .env.example)" >&2; exit 1; }'
+
 [tasks.up]
 description = "Start infra (docker) + migrations + every app with prefixed logs; Ctrl+C stops the apps"
+depends = [ "env:check" ]
 run = [
   "docker compose up -d --wait",
   "mise run db:migrate",
-  "mise run --output prefix --jobs 5 dev:api ::: dev:worker ::: dev:web ::: dev:landing ::: up:summary",
+  "mise run --output prefix --jobs 7 dev:api ::: dev:worker ::: dev:scheduler ::: dev:web ::: dev:landing ::: dev:gateway ::: up:summary",
 ]
 
 [tasks."up:summary"]
@@ -53,6 +60,7 @@ run = "scripts/down.sh"
 
 [tasks."infra:up"]
 description = "Start local dependencies (postgres, mongo, redis)"
+depends = [ "env:check" ]
 run = "docker compose up -d --wait"
 
 [tasks."infra:down"]
@@ -73,7 +81,12 @@ run = "uv run uvicorn --factory appy_api.main:create_app --reload --host localho
 [tasks."dev:worker"]
 description = "Run the API background task worker (taskiq) with auto-reload"
 dir = "apps/api"
-run = "uv run taskiq worker appy_api.tasks.broker:broker appy_api.tasks.jobs --reload"
+run = "uv run taskiq worker appy_api.tasks.worker:broker appy_api.tasks.jobs --reload"
+
+[tasks."dev:scheduler"]
+description = "Run the periodic-job scheduler (taskiq); run exactly one"
+dir = "apps/api"
+run = "uv run taskiq scheduler appy_api.tasks.scheduler:scheduler appy_api.tasks.jobs"
 
 [tasks."dev:web"]
 description = "Run the web SPA on localhost:$WEB_PORT"
@@ -82,6 +95,13 @@ run = "pnpm --filter @appy/web dev"
 [tasks."dev:landing"]
 description = "Run the landing on localhost:$LANDING_PORT"
 run = "pnpm --filter @appy/landing dev"
+
+[tasks."dev:gateway"]
+description = "Run the local gateway on localhost:$GATEWAY_PORT (landing /, web /app/, API /api/)"
+run = '''
+: "${GATEWAY_PORT:?set GATEWAY_PORT in .env (see .env.example)}"
+caddy run --config infra/gateway/Caddyfile --adapter caddyfile
+'''
 
 [tasks.urls]
 description = "Print the public URL of every app (from .env)"
@@ -102,6 +122,16 @@ run = "uv run alembic upgrade head"
 description = "Autogenerate a migration: mise run db:revision -- -m 'message'"
 dir = "apps/api"
 run = "uv run alembic revision --autogenerate"
+
+[tasks."api:create-key"]
+description = "Issue an API key: mise run api:create-key -- --identity github:<login> --name <name> --scope <scope> (prints only the token)"
+dir = "apps/api"
+run = "uv run python -m appy_api.commands.create_api_key"
+
+[tasks."api:set-admin"]
+description = "Grant or revoke the admin role: mise run api:set-admin -- --identity github:<login> --grant|--revoke"
+dir = "apps/api"
+run = "uv run python -m appy_api.commands.set_admin"
 
 # ---------------------------------------------------------------- codegen
 

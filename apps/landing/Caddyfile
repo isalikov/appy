@@ -3,30 +3,111 @@
 	auto_https off
 }
 
+# Security headers. Strict-Transport-Security is ignored by browsers over plain
+# http, so it is harmless locally and effective behind a TLS-terminating ingress.
+# A snippet, because handle_errors does not inherit site-level headers.
+(security_headers) {
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Strict-Transport-Security "max-age=31536000"
+	}
+}
+
 :8080 {
 	root * /srv
 	encode zstd gzip
+	import security_headers
 
-	# Runtime config: /env.js (and pre-rendered HTML) are rendered from the
-	# container environment, so one image works with any PUBLIC_*_URL values.
-	@runtime_env path /env.js
-	templates @runtime_env {
-		mime text/javascript application/javascript
+	# LANDING_NOINDEX=true (container env, read once at startup) keeps a staging
+	# site out of search engines: a noindex header on every response and a
+	# robots.txt that disallows everything.
+	@noindex expression `"{$LANDING_NOINDEX:false}" == "true"`
+	header @noindex X-Robots-Tag "noindex, nofollow"
+
+	# Runtime config: /env.js, the pre-rendered HTML, the sitemap and robots.txt
+	# are rendered from the container environment, so one image works with any
+	# PUBLIC_*_URL values. Placeholders use [[@ @]] instead of Go's default
+	# {{ }}, so page content that contains "{{" (code samples, template syntax)
+	# is served as is (see infra/caddy/env.js).
+	@runtime_text path /env.js /sitemap.xml /robots.txt
+	templates @runtime_text {
+		mime text/javascript application/javascript text/xml application/xml text/plain
+		between "[[@" "@]]"
 	}
 	templates {
 		mime text/html
+		between "[[@" "@]]"
 	}
+
+	# One URL per page. English is the root locale and has no prefix. The
+	# canonical form has no trailing slash. The target repeats only what the
+	# regex allows ([a-z0-9/-]), so it can never become another host.
+	@trailing_slash path_regexp slash ^/([a-z0-9][a-z0-9/-]*[a-z0-9])/+$
+	redir @trailing_slash /{re.slash.1} 308
 
 	header /assets/* Cache-Control "public, max-age=31536000, immutable"
 	header /env.js Cache-Control "no-store"
-	header *.html Cache-Control "no-cache"
+	# Documents have no file extension: browsers revalidate them after every release.
+	@document path_regexp ^/[^.]*$
+	header @document Cache-Control "no-cache"
+	@revalidate path *.html /sitemap.xml /robots.txt
+	header @revalidate Cache-Control "no-cache"
 
 	handle /healthz {
 		respond "ok" 200
 	}
 
+	# Staging: disallow everything instead of the built robots.txt.
+	@robots_blocked {
+		path /robots.txt
+		expression `"{$LANDING_NOINDEX:false}" == "true"`
+	}
+	handle @robots_blocked {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<ROBOTS
+			User-agent: *
+			Disallow: /
+
+			ROBOTS 200
+	}
+
+	# The error page itself is not a page of the site.
+	# To add a locale /xx, also list /xx/404 here.
+	@not_found_page path /404
+	handle @not_found_page {
+		error 404
+	}
+
 	handle {
-		try_files {path} {path}/index.html
+		try_files {path} {path}/index.html =404
 		file_server
+	}
+
+	# Unknown URLs get the pre-rendered "not found" page with the status 404.
+	#
+	# Adding a locale /xx (packages/i18n/src/locales.ts, paths.ts): list /xx/404
+	# in @not_found_page above, add a matcher and a rewrite for its prefix, and
+	# exclude the prefix from the root matcher so the rewrites do not chain:
+	#
+	#   @missing_xx path /xx /xx/*
+	#   @missing_root not path /xx /xx/*
+	#   rewrite @missing_xx /xx/404/index.html
+	#   rewrite @missing_root /404/index.html
+	handle_errors 404 {
+		import security_headers
+		# Named matchers are site-wide: @noindex is the one defined above.
+		header @noindex X-Robots-Tag "noindex, nofollow"
+		rewrite * /404/index.html
+		header Cache-Control "no-cache"
+		templates {
+			mime text/html
+			between "[[@" "@]]"
+		}
+		file_server {
+			status 404
+		}
 	}
 }

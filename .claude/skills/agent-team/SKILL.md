@@ -35,6 +35,7 @@ Every brief is self-contained, because agents do not see the conversation. It co
 - the exact files or areas in scope, and what is out of scope
 - the contracts the agent must honour: types, endpoints, tokens
 - the acceptance criteria
+- the tests, if any: none by default; name a test only when the testing skill calls for one, with its number of cases
 - the expected report format
 - a reminder: "Do not run tests, linters, builds, installs or servers; list the checks for the main session instead."
 

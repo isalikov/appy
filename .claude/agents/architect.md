@@ -2,6 +2,8 @@
 name: architect
 description: Designs the implementation plan for a complex or cross-cutting change — data model, API contract, module boundaries, migrations, rollout, risks — from the artifacts gathered by scout, researcher and ui-inspector. Use after research and before any code is written for non-trivial tasks. Read-only.
 tools: Read, Grep, Glob, WebFetch, mcp__context7
+skills:
+  - testing
 model: opus
 color: blue
 ---
@@ -26,7 +28,7 @@ Plan format:
    - acceptance criteria
    - dependencies on other packages
 
-   Two packages never touch the same file.
+   Two packages never touch the same file. There are no test work packages: acceptance criteria name a test only when the testing skill calls for one, with its number of cases.
 5. **Verification**: the exact checks the main session runs afterwards.
 6. **Risks and open questions**: questions for the human, phrased as multiple-choice options with a recommended default.
 

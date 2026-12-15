@@ -25,7 +25,9 @@ ALWAYS_BLOCKED: list[tuple[re.Pattern[str], str]] = [
      "Dev servers are started by the human."),
     (re.compile(r"^(?:uvicorn|gunicorn|hypercorn)\b|^fastapi\s+(?:dev|run)\b"),
      "API servers are started by the human (`mise run dev:api`)."),
-    (re.compile(r"^taskiq\s+worker\b|^cargo\s+watch\b|^(?:\./)?scripts/down\.sh\b"),
+    (re.compile(r"^caddy\s+(?:run|start|file-server|reverse-proxy|respond)\b"),
+     "The local gateway is started by the human (`mise run dev:gateway`)."),
+    (re.compile(r"^taskiq\s+(?:worker|scheduler)\b|^cargo\s+watch\b|^down\.sh\b"),
      "Long-running processes are started by the human."),
     (re.compile(r"^mise\s+(?:run\s+)?(?:up|down|dev:\S*|infra:\S*)(?:\s|$)"),
      "Dev servers and local infrastructure are managed by the human."),
@@ -49,7 +51,13 @@ HEAVY_FOR_SUBAGENTS = re.compile(
 WRAPPERS = re.compile(
     r"^(?:"
     r"(?:\w+=\S*\s+)+"
-    r"|(?:time|exec|nohup|sudo|command|env)\s+"
+    r"|(?:time|exec|nohup|sudo|command|eval)\s+"
+    # Options that take a separate value are listed, so the value is not read as the command.
+    r"|env\s+(?:(?:-u|--unset|-C|--chdir|-S|--split-string)\s+\S+\s+|-\S+\s+)*"
+    r"|nice\s+(?:(?:-n|--adjustment)\s+\S+\s+|-\S+\s+)*"
+    r"|timeout\s+(?:(?:-k|--kill-after|-s|--signal)\s+\S+\s+|-\S+\s+)*\d\S*\s+"
+    r"|xargs\s+(?:(?:-[aEdILnPs]|--arg-file|--eof|--delimiter|--replace|--max-lines"
+    r"|--max-args|--max-procs|--max-chars)\s+\S+\s+|-\S+\s+)*"
     r"|(?:ba|z)?sh\s+(?:-\w+\s+)*"
     r"|npx\s+(?:-y\s+|--yes\s+)?"
     r"|uv\s+run\s+(?:--\S+(?:\s+(?!-)\S+)?\s+)*"
@@ -59,6 +67,10 @@ WRAPPERS = re.compile(
     r"|python3?\s+-m\s+"
     r")"
 )
+
+# A path-qualified or backslash-escaped command word runs the same program:
+# /usr/bin/git, ./node_modules/.bin/vite, scripts/down.sh, \git.
+EXECUTABLE_PATH = re.compile(r"^\\?(?:[^\s/]*/)*")
 
 SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|&\n()]|\$\(|`")
 
@@ -72,6 +84,7 @@ def _segments(command: str) -> list[str]:
         segment = raw.strip()
         while True:
             stripped = WRAPPERS.sub("", segment, count=1).strip().strip("\"'")
+            stripped = EXECUTABLE_PATH.sub("", stripped, count=1)
             if stripped == segment:
                 break
             segment = stripped.strip()

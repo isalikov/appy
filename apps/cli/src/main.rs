@@ -8,8 +8,15 @@ use clap::{Parser, Subcommand};
 /// Greeting printed by the default command.
 pub const GREETING: &str = "Hello from Appy";
 
+/// Version reported by `--version`: the release version in release builds
+/// (`APPY_VERSION`, set by cli-release.yml), the crate version otherwise.
+const VERSION: &str = match option_env!("APPY_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 #[derive(Debug, Parser)]
-#[command(name = "appy", version, about, propagate_version = true)]
+#[command(name = "appy", version = VERSION, about, propagate_version = true)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,

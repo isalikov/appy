@@ -17,3 +17,5 @@ target
 .env.*
 !.env.example
 **/*.md
+# Package data of the MCP server (served as resources): the one place markdown must reach the image.
+!apps/api/src/appy_api/mcp_server/docs/*.md

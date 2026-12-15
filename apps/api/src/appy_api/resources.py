@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import partial
 
+import httpx
 from pymongo import AsyncMongoClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -20,6 +21,8 @@ class Resources:
     sessions: async_sessionmaker[AsyncSession]
     mongo: AsyncMongoClient[mongo.MongoDocument]
     redis: Redis
+    # Outbound HTTP (OAuth providers); never follows redirects.
+    http: httpx.AsyncClient
     probes: dict[str, Probe] = field(default_factory=dict)
 
     @classmethod
@@ -32,6 +35,13 @@ class Resources:
             sessions=postgres.create_session_factory(engine),
             mongo=mongo_client,
             redis=redis_client,
+            http=httpx.AsyncClient(
+                timeout=httpx.Timeout(
+                    settings.oauth_timeout_seconds,
+                    connect=min(5.0, settings.oauth_timeout_seconds),
+                ),
+                follow_redirects=False,
+            ),
             probes={
                 "postgres": partial(postgres.ping, engine),
                 "mongo": partial(mongo.ping, mongo_client),
@@ -40,6 +50,14 @@ class Resources:
         )
 
     async def close(self) -> None:
-        await self.redis.aclose()
-        await self.mongo.close()
-        await self.engine.dispose()
+        """Close every client, even when closing an earlier one fails."""
+        try:
+            await self.http.aclose()
+        finally:
+            try:
+                await self.redis.aclose()
+            finally:
+                try:
+                    await self.mongo.close()
+                finally:
+                    await self.engine.dispose()
